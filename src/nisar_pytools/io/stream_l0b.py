@@ -48,8 +48,9 @@ import numpy as np
 
 log = logging.getLogger(__name__)
 
-#: collections holding L0B raw products, newest maturity first
+#: collections holding L0B raw products, most mature first
 L0B_SHORT_NAMES = (
+    "NISAR_L0B_RRSD_V1",
     "NISAR_L0B_RRSD_PROVISIONAL_V1",
     "NISAR_L0B_RRSD_BETA_V1",
 )
