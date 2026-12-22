@@ -50,7 +50,8 @@ jobs:
 
       - name: Live product tests
         # -s so the seed and the chosen granules land in the run log even on a pass.
-        run: pytest tests/test_live_products.py -v -s -m integration
+        # -rs lists skips: an ASF outage skips (tests/outage.py) rather than fails.
+        run: pytest tests/test_live_products.py -v -s -rs -m integration
 
       - name: Report failure
         # A job that exceeds timeout-minutes reports as cancelled, not failed, so
