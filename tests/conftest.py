@@ -4,6 +4,8 @@ import h5py
 import numpy as np
 import pytest
 
+from tests.outage import outage_reason
+
 
 # A minimal but well-formed WKT polygon used for the synthetic boundingPolygon
 # attribute. The coordinates are nominal and don't need to match the gridded
@@ -252,3 +254,25 @@ def gcov_h5(tmp_path):
         grp.create_dataset("listOfPolarizations", data=np.array([b"HH", b"HV"]))
 
     return path
+
+
+def _skip_when_down(item):
+    """Run one phase of a test, turning an ASF outage into a skip."""
+    try:
+        return (yield)
+    except Exception as err:
+        reason = outage_reason(err) if item.get_closest_marker("integration") else None
+        if reason is None:
+            raise
+        pytest.skip(f"ASF or Earthdata is down: {reason}")
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_setup(item):
+    # Setup as well as call: the live fixtures search and open granules themselves.
+    return (yield from _skip_when_down(item))
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_call(item):
+    return (yield from _skip_when_down(item))

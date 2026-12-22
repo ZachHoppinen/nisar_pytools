@@ -45,8 +45,9 @@ from nisar_pytools.io.stream_l0b import _ensure_auth
 
 log = logging.getLogger(__name__)
 
-#: collections holding L1 RSLC products, newest maturity first
+#: collections holding L1 RSLC products, most mature first
 RSLC_SHORT_NAMES = (
+    "NISAR_L1_RSLC_V1",
     "NISAR_L1_RSLC_PROVISIONAL_V1",
     "NISAR_L1_RSLC_BETA_V1",
 )
