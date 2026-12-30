@@ -6,26 +6,31 @@ from pathlib import Path
 
 import h5py
 
-REQUIRED_GROUP = "science/LSAR"
-PRODUCT_TYPE_PATH = "science/LSAR/identification/productType"
+#: radar band groups a NISAR file can hold under ``science/``: L-band and S-band
+SCIENCE_BANDS = ("LSAR", "SSAR")
 SUPPORTED_PRODUCTS = {"GCOV", "GSLC", "GUNW"}
 VALID_FREQUENCIES = {"frequencyA", "frequencyB"}
 VALID_POLARIZATIONS = {"HH", "HV", "VH", "VV"}
 
 
-def validate_nisar_hdf5(filepath: str | Path) -> h5py.File:
+def validate_nisar_hdf5(
+    filepath: str | Path, bands: tuple[str, ...] = ("LSAR",)
+) -> h5py.File:
     """Validate that a file is a readable NISAR HDF5 file and return an open handle.
 
     Checks:
     1. Path exists and is a file
     2. File is valid HDF5
-    3. Contains ``science/LSAR/`` group
-    4. Contains ``science/LSAR/identification/productType``
+    3. Contains a ``science/<band>/`` group for one of ``bands``
+    4. Contains ``science/<band>/identification/productType``
 
     Parameters
     ----------
     filepath : str or Path
         Path to the HDF5 file.
+    bands : tuple of str
+        Radar band groups to accept, from ``SCIENCE_BANDS``. Default is L-band
+        only, since most tools here read ``science/LSAR`` paths.
 
     Returns
     -------
@@ -48,13 +53,18 @@ def validate_nisar_hdf5(filepath: str | Path) -> h5py.File:
 
     h5file = h5py.File(filepath, "r")
     try:
-        if REQUIRED_GROUP not in h5file:
+        # Find which of the accepted band groups this file holds
+        groups = [f"science/{band}" for band in bands]
+        present = [group for group in groups if group in h5file]
+        if not present:
             raise ValueError(
-                f"Missing required group '{REQUIRED_GROUP}' — not a NISAR file: {filepath}"
+                f"Missing required group {' or '.join(repr(g) for g in groups)} "
+                f"— not a NISAR file: {filepath}"
             )
-        if PRODUCT_TYPE_PATH not in h5file:
+        product_type_path = f"{present[0]}/identification/productType"
+        if product_type_path not in h5file:
             raise ValueError(
-                f"Missing '{PRODUCT_TYPE_PATH}' dataset — cannot determine product type: "
+                f"Missing '{product_type_path}' dataset — cannot determine product type: "
                 f"{filepath}"
             )
     except Exception:
@@ -82,10 +92,13 @@ def detect_product_type(h5file: h5py.File) -> str:
     ValueError
         Product type dataset missing or value not recognized.
     """
-    if PRODUCT_TYPE_PATH not in h5file:
-        raise ValueError(f"Missing '{PRODUCT_TYPE_PATH}' dataset")
+    # The product type sits under whichever band group the file holds
+    candidate_paths = [f"science/{band}/identification/productType" for band in SCIENCE_BANDS]
+    present = [path for path in candidate_paths if path in h5file]
+    if not present:
+        raise ValueError(f"Missing '{candidate_paths[0]}' dataset")
 
-    raw = h5file[PRODUCT_TYPE_PATH][()]
+    raw = h5file[present[0]][()]
     product_type = raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
     product_type = product_type.strip()
 

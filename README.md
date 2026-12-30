@@ -298,6 +298,61 @@ different date ranges rather than reprocessing the same acquisitions. Leaving
 `maturity` unset searches all of them and warns when results span more than
 one.
 
+### S-band
+
+S-band (SSAR) products are not at ASF. ISRO distributes them through
+[Bhoonidhi](https://bhoonidhi.nrsc.gov.in/bhoonidhi-api/), which needs its own
+account. A NASA Earthdata login does not work there.
+
+Setup:
+
+1. Register for a Bhoonidhi account at
+   <https://bhoonidhi.nrsc.gov.in/bhoonidhi/login.html>. The user ID and
+   password you choose there are what the API uses.
+2. Add one line to `~/.netrc` (create the file if it does not exist), with the
+   host exactly as written:
+
+   ```
+   machine bhoonidhi-api.nrsc.gov.in login <userId> password <password>
+   ```
+
+3. Make the file readable only by you. Python refuses to read a `~/.netrc`
+   that holds a password and is open to other users:
+
+   ```bash
+   chmod 600 ~/.netrc
+   ```
+
+`find_nisar_sband` and `download_sband` read that entry and log in for you. A
+missing entry raises a `ValueError` naming the host.
+
+```python
+from nisar_pytools.io import find_nisar_sband, download_sband
+
+urls = find_nisar_sband(
+    aoi=[90.5, 19.3, 93.0, 20.3],
+    start_date="2026-11-01",
+    end_date="2026-12-29",
+    product_type="GUNW",
+)
+
+# One file at a time, to stay inside Bhoonidhi's rate limits. Transfers are
+# slow (about 1 MB/s) and can stall; an interrupted file resumes from its
+# .h5.part on the next attempt, or when the same call is run again.
+fps = download_sband(urls, "local/sband/")
+```
+
+`open_nisar` reads S-band files; their data sits under `science/SSAR` where
+L-band files have `science/LSAR`:
+
+```python
+dt = open_nisar(fps[0])
+ds = dt["science/SSAR/GUNW/grids/frequencyA/unwrappedInterferogram/RH"].dataset
+```
+
+The CLI, `stack_gslcs` and the metadata, baseline and quality helpers still
+read `science/LSAR` paths only.
+
 ## Stack GSLCs into a time series
 
 ```python

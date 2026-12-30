@@ -10,7 +10,11 @@ import rioxarray  # noqa: F401 — registers .rio accessor
 import xarray as xr
 
 from nisar_pytools.io.h5_to_datatree import h5_to_datatree
-from nisar_pytools.utils.validation import detect_product_type, validate_nisar_hdf5
+from nisar_pytools.utils.validation import (
+    SCIENCE_BANDS,
+    detect_product_type,
+    validate_nisar_hdf5,
+)
 
 # Module-level set to prevent file handles from being garbage-collected
 # while any DataTree references them. Cleaned up by the weak-ref finalizer.
@@ -22,6 +26,9 @@ def open_nisar(
     chunks: dict[str, int] | str | None = "auto",
 ) -> xr.DataTree:
     """Open a NISAR HDF5 product file as a lazy xarray DataTree.
+
+    Reads L-band files (data under ``science/LSAR``) and S-band files (data
+    under ``science/SSAR``).
 
     Parameters
     ----------
@@ -59,6 +66,8 @@ def open_nisar(
     >>> from nisar_pytools import open_nisar
     >>> dt = open_nisar("NISAR_L2_PR_GSLC_...h5")
     >>> dt["science/LSAR/GSLC/grids/frequencyA"].dataset
+    >>> dt_sband = open_nisar("NISAR_S2_PR_GSLC_...h5")
+    >>> dt_sband["science/SSAR/GSLC/grids/frequencyA"].dataset
     """
     filepath = os.fspath(filepath)
 
@@ -74,7 +83,7 @@ def open_nisar(
             )
 
     # Open and validate (named clearly to show ownership transfer)
-    h5file = validate_nisar_hdf5(filepath)
+    h5file = validate_nisar_hdf5(filepath, bands=SCIENCE_BANDS)
 
     try:
         product_type = detect_product_type(h5file)

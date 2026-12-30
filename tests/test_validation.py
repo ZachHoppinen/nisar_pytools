@@ -9,11 +9,11 @@ from nisar_pytools.utils.validation import (
 )
 
 
-def _make_nisar_h5(path, product_type="GSLC"):
+def _make_nisar_h5(path, product_type="GSLC", band="LSAR"):
     """Create a minimal valid NISAR HDF5 file."""
     with h5py.File(path, "w") as f:
         f.attrs["Conventions"] = "CF-1.7"
-        ident = f.create_group("science/LSAR/identification")
+        ident = f.create_group(f"science/{band}/identification")
         ident.create_dataset("productType", data=product_type.encode())
     return path
 
@@ -73,6 +73,34 @@ class TestValidateNisarHdf5:
         finally:
             h5file.close()
 
+    def test_sband_rejected_by_default(self, tmp_path):
+        """L-band-only callers keep their clear error on an S-band file."""
+        path = _make_nisar_h5(tmp_path / "sband.h5", "GSLC", band="SSAR")
+        with pytest.raises(ValueError, match="Missing required group 'science/LSAR'"):
+            validate_nisar_hdf5(path)
+
+    def test_sband_accepted_when_asked(self, tmp_path):
+        path = _make_nisar_h5(tmp_path / "sband.h5", "GSLC", band="SSAR")
+        h5file = validate_nisar_hdf5(path, bands=("LSAR", "SSAR"))
+        try:
+            assert h5file.id.valid
+        finally:
+            h5file.close()
+
+    def test_sband_missing_product_type(self, tmp_path):
+        path = tmp_path / "no_type.h5"
+        with h5py.File(path, "w") as f:
+            f.create_group("science/SSAR/identification")
+        with pytest.raises(ValueError, match="Missing 'science/SSAR/identification/productType'"):
+            validate_nisar_hdf5(path, bands=("LSAR", "SSAR"))
+
+    def test_neither_band_names_both_groups(self, tmp_path):
+        path = tmp_path / "empty.h5"
+        with h5py.File(path, "w") as f:
+            f.create_group("some/other/group")
+        with pytest.raises(ValueError, match="'science/LSAR' or 'science/SSAR'"):
+            validate_nisar_hdf5(path, bands=("LSAR", "SSAR"))
+
 
 class TestDetectProductType:
     def test_gslc(self, tmp_path):
@@ -89,6 +117,11 @@ class TestDetectProductType:
         path = _make_nisar_h5(tmp_path / "gcov.h5", "GCOV")
         with h5py.File(path, "r") as f:
             assert detect_product_type(f) == "GCOV"
+
+    def test_sband(self, tmp_path):
+        path = _make_nisar_h5(tmp_path / "sband.h5", "GUNW", band="SSAR")
+        with h5py.File(path, "r") as f:
+            assert detect_product_type(f) == "GUNW"
 
     def test_unsupported_type(self, tmp_path):
         path = _make_nisar_h5(tmp_path / "rslc.h5", "RSLC")
