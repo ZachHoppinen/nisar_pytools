@@ -129,6 +129,28 @@ def gslc_h5(tmp_path):
 
 
 @pytest.fixture
+def gslc_sband_h5(tmp_path):
+    """Create a minimal synthetic S-band GSLC: data under science/SSAR, compact-pol."""
+    path = tmp_path / "test_gslc_sband.h5"
+    ny, nx = 8, 10
+    with h5py.File(path, "w") as f:
+        f.attrs["Conventions"] = "CF-1.7"
+        f.attrs["mission_name"] = "NISAR"
+
+        ident = f.create_group("science/SSAR/identification")
+        ident.create_dataset("productType", data=b"GSLC")
+        _add_common_identification(ident)
+        # The shared helper writes the L-band value; S-band files carry "S"
+        del ident["radarBand"]
+        ident.create_dataset("radarBand", data=b"S")
+
+        grids = f.create_group("science/SSAR/GSLC/grids")
+        _create_frequency_group(grids, "frequencyA", ny, nx, ("RH", "RV"))
+
+    return path
+
+
+@pytest.fixture
 def gunw_h5(tmp_path):
     """Create a minimal synthetic GUNW HDF5 file."""
     path = tmp_path / "test_gunw.h5"

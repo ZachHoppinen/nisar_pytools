@@ -30,6 +30,16 @@ class TestOpenNisar:
         dt = open_nisar(gcov_h5)
         assert dt.attrs["product_type"] == "GCOV"
 
+    def test_sband_file_opens(self, gslc_sband_h5):
+        """S-band files hold their data under science/SSAR, not science/LSAR."""
+        dt = open_nisar(gslc_sband_h5)
+        assert dt.attrs["product_type"] == "GSLC"
+        assert list(dt["science"].children) == ["SSAR"]
+        ds = dt["science/SSAR/GSLC/grids/frequencyA"].dataset
+        assert isinstance(ds["RH"].data, da.Array)
+        assert ds["RH"].dims == ("y", "x")
+        assert ds.rio.crs is not None
+
     def test_gcov_covariance_terms_on_grid(self, gcov_h5):
         dt = open_nisar(gcov_h5)
         ds = dt["science/LSAR/GCOV/grids/frequencyA"].dataset

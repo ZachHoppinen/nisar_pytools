@@ -342,8 +342,16 @@ urls = find_nisar_sband(
 fps = download_sband(urls, "local/sband/")
 ```
 
-`open_nisar` and the processing tools read L-band (`science/LSAR`) files only,
-so S-band files can be downloaded but not yet opened with them.
+`open_nisar` reads S-band files; their data sits under `science/SSAR` where
+L-band files have `science/LSAR`:
+
+```python
+dt = open_nisar(fps[0])
+ds = dt["science/SSAR/GUNW/grids/frequencyA/unwrappedInterferogram/RH"].dataset
+```
+
+The CLI, `stack_gslcs` and the metadata, baseline and quality helpers still
+read `science/LSAR` paths only.
 
 ## Stack GSLCs into a time series
 
